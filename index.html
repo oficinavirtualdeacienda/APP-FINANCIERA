@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Finanzas Personales</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        .hidden {
+            display: none;
+        }
+        .sidebar {
+            transition: all 0.3s;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .sidebar.active {
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Barra de navegación -->
+    <nav class="bg-blue-600 text-white p-4 flex justify-between items-center">
+        <div class="flex items-center">
+            <button id="menu-toggle" class="md:hidden mr-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+            </button>
+            <h1 class="text-xl font-bold">Gestor Financiero</h1>
+        </div>
+        <div class="flex items-center space-x-4">
+            <button id="export-btn" class="bg-blue-700 hover:bg-blue-800 px-3 py-1 rounded">Exportar PDF</button>
+        </div>
+    </nav>
+
+    <div class="flex">
+        <!-- Sidebar -->
+        <div id="sidebar" class="sidebar bg-white w-64 min-h-screen p-4 shadow-md fixed md:relative z-10">
+            <ul class="space-y-2">
+                <li><a href="#" class="nav-link block p-2 rounded hover:bg-blue-100" data-section="dashboard">Dashboard</a></li>
+                <li><a href="#" class="nav-link block p-2 rounded hover:bg-blue-100" data-section="transactions">Transacciones</a></li>
+                <li><a href="#" class="nav-link block p-2 rounded hover:bg-blue-100" data-section="accounts">Cuentas</a></li>
+                <li><a href="#" class="nav-link block p-2 rounded hover:bg-blue-100" data-section="tags">Etiquetas</a></li>
+                <li><a href="#" class="nav-link block p-2 rounded hover:bg-blue-100" data-section="reports">Reportes</a></li>
+            </ul>
+        </div>
+
+        <!-- Contenido principal -->
+        <div class="flex-1 p-4 md:p-6 ml-0 md:ml-0">
+            <!-- Dashboard -->
+            <section id="dashboard" class="section">
+                <h2 class="text-2xl font-bold mb-4">Dashboard</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded shadow">
+                        <h3 class="text-lg font-semibold">Balance Total</h3>
+                        <p id="total-balance" class="text-2xl font-bold text-green-600">$0.00</p>
+                    </div>
+                    <div class="bg-white p-4 rounded shadow">
+                        <h3 class="text-lg font-semibold">Ingresos</h3>
+                        <p id="total-income" class="text-2xl font-bold text-green-600">$0.00</p>
+                    </div>
+                    <div class="bg-white p-4 rounded shadow">
+                        <h3 class="text-lg font-semibold">Gastos</h3>
+                        <p id="total-expenses" class="text-2xl font-bold text-red-600">$0.00</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white p-4 rounded shadow">
+                        <h3 class="text-lg font-semibold mb-4">Distribución de Gastos</h3>
+                        <canvas id="expenses-chart"></canvas>
+                    </div>
+                    <div class="bg-white p-4 rounded shadow">
+                        <h3 class="text-lg font-semibold mb-4">Distribución de Ingresos</h3>
+                        <canvas id="income-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Transacciones -->
+            <section id="transactions" class="section hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold">Transacciones</h2>
+                    <button id="add-transaction-btn" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                        Agregar Transacción
+                    </button>
+                </div>
+                
+                <div class="bg-white rounded shadow overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Descripción</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Categoría</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monto</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-list" class="bg-white divide-y divide-gray-200">
+                            <!-- Las transacciones se cargarán aquí dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Cuentas -->
+            <section id="accounts" class="section hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold">Cuentas</h2>
+                    <button id="add-account-btn" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                        Agregar Cuenta
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="accounts-list">
+                    <!-- Las cuentas se cargarán aquí dinámicamente -->
+                </div>
+            </section>
+
+            <!-- Etiquetas -->
+            <section id="tags" class="section hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold">Etiquetas</h2>
+                    <button id="add-tag-btn" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                        Agregar Etiqueta
+                    </button>
+                </div>
+                
+                <div class="bg-white rounded shadow overflow-hidden">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nombre</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tipo</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tags-list" class="bg-white divide-y divide-gray-200">
+                            <!-- Las etiquetas se cargarán aquí dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Reportes -->
+            <section id="reports" class="section hidden">
+                <h2 class="text-2xl font-bold mb-4">Reportes</h2>
+                
+                <div class="bg-white p-4 rounded shadow mb-6">
+                    <h3 class="text-lg font-semibold mb-4">Generar Reporte</h3>
+                    <div class="flex flex-wrap gap-4">
+                        <select id="report-period" class="border rounded p-2">
+                            <option value="daily">Diario</option>
+                            <option value="weekly">Semanal</option>
+                            <option value="biweekly">Quincenal</option>
+                            <option value="monthly">Mensual</option>
+                        </select>
+                        <input type="date" id="report-start-date" class="border rounded p-2">
+                        <input type="date" id="report-end-date" class="border rounded p-2">
+                        <button id="generate-report-btn" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                            Generar Reporte
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="report-content" class="bg-white p-4 rounded shadow">
+                    <!-- El contenido del reporte se mostrará aquí -->
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Modal para agregar/editar transacción -->
+    <div id="transaction-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-20">
+        <div class="bg-white p-6 rounded shadow-lg w-full max-w-md">
+            <h3 class="text-xl font-bold mb-4" id="transaction-modal-title">Agregar Transacción</h3>
+            <form id="transaction-form">
+                <input type="hidden" id="transaction-id">
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="transaction-type">Tipo</label>
+                    <select id="transaction-type" class="w-full border rounded p-2" required>
+                        <option value="income">Ingreso</option>
+                        <option value="expense">Gasto</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="transaction-amount">Monto</label>
+                    <input type="number" id="transaction-amount" class="w-full border rounded p-2" step="0.01" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="transaction-description">Descripción</label>
+                    <input type="text" id="transaction-description" class="w-full border rounded p-2" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="transaction-date">Fecha</label>
+                    <input type="date" id="transaction-date" class="w-full border rounded p-2" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="transaction-tag">Etiqueta</label>
+                    <select id="transaction-tag" class="w-full border rounded p-2" required>
+                        <!-- Las etiquetas se cargarán aquí dinámicamente -->
+                    </select>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancel-transaction" class="bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400">Cancelar</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para agregar/editar cuenta -->
+    <div id="account-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-20">
+        <div class="bg-white p-6 rounded shadow-lg w-full max-w-md">
+            <h3 class="text-xl font-bold mb-4" id="account-modal-title">Agregar Cuenta</h3>
+            <form id="account-form">
+                <input type="hidden" id="account-id">
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="account-name">Nombre</label>
+                    <input type="text" id="account-name" class="w-full border rounded p-2" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="account-type">Tipo</label>
+                    <select id="account-type" class="w-full border rounded p-2" required>
+                        <option value="bank">Cuenta Bancaria</option>
+                        <option value="cash">Efectivo</option>
+                        <option value="savings">Ahorros</option>
+                        <option value="credit">Tarjeta de Crédito</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="account-balance">Saldo Inicial</label>
+                    <input type="number" id="account-balance" class="w-full border rounded p-2" step="0.01" required>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancel-account" class="bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400">Cancelar</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para agregar/editar etiqueta -->
+    <div id="tag-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-20">
+        <div class="bg-white p-6 rounded shadow-lg w-full max-w-md">
+            <h3 class="text-xl font-bold mb-4" id="tag-modal-title">Agregar Etiqueta</h3>
+            <form id="tag-form">
+                <input type="hidden" id="tag-id">
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="tag-name">Nombre</label>
+                    <input type="text" id="tag-name" class="w-full border rounded p-2" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2" for="tag-type">Tipo</label>
+                    <select id="tag-type" class="w-full border rounded p-2" required>
+                        <option value="income">Ingreso</option>
+                        <option value="expense">Gasto</option>
+                    </select>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancel-tag" class="bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400">Cancelar</button>
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Inicialización de datos
+        let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+        let accounts = JSON.parse(localStorage.getItem('accounts')) || [];
+        let tags = JSON.parse(localStorage.getItem('tags')) || [
+            { id: 1, name: 'Salario', type: 'income' },
+            { id: 2, name: 'Alquiler', type: 'expense' },
+            { id: 3, name: 'Comida', type: 'expense' },
+            { id: 4, name: 'Transporte', type: 'expense' },
+            { id: 5, name: 'Entretenimiento', type: 'expense' }
+        ];
+
+        // Guardar datos iniciales si no existen
+        if (!localStorage.getItem('tags')) {
+            localStorage.setItem('tags', JSON.stringify(tags));
+        }
+
+        // Variables para gráficos
+        let expensesChart, incomeChart;
+
+        // Inicialización de la aplicación
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+            setupEventListeners();
+            loadDashboard();
+            loadTransactions();
+            loadAccounts();
+            loadTags();
+        });
+
+        function initializeApp() {
+            // Cargar datos desde localStorage
+            transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+            accounts = JSON.parse(localStorage.getItem('accounts')) || [];
+            tags = JSON.parse(localStorage.getItem('tags')) || [];
+        }
+
+        function setupEventListeners() {
+            // Navegación
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const section = this.getAttribute('data-section');
+                    showSection(section);
+                    
+                    // Cerrar sidebar en móviles
+                    if (window.innerWidth < 768) {
+                        document.getElementById('sidebar').classList.remove('active');
+                    }
+                });
+            });
+
+            // Toggle del menú en móviles
+            document.getElementById('menu-toggle').addEventListener('click', function() {
+                document.getElementById('sidebar').classList.toggle('active');
+            });
+
+            // Botones para agregar elementos
+            document.getElementById('add-transaction-btn').addEventListener('click', () => openTransactionModal());
+            document.getElementById('add-account-btn').addEventListener('click', () => openAccountModal());
+            document.getElementById('add-tag-btn').addEventListener('click', () => openTagModal());
+
+            // Botones de cancelar en modales
+            document.getElementById('cancel-transaction').addEventListener('click', () => closeTransactionModal());
+            document.getElementById('cancel-account').addEventListener('click', () => closeAccountModal());
+            document.getElementById('cancel-tag').addEventListener('click', () => closeTagModal());
+
+            // Formularios
+            document.getElementById('transaction-form').addEventListener('submit', saveTransaction);
+            document.getElementById('account-form').addEventListener('submit', saveAccount);
+            document.getElementById('tag-form').addEventListener('submit', saveTag);
+
+            // Exportar PDF
+            document.getElementById('export-btn').addEventListener('click', exportToPDF);
+            document.getElementById('generate-report-btn').addEventListener('click', generateReport);
+        }
+
+        function showSection(sectionName) {
+            // Ocultar todas las secciones
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            
+            // Mostrar la sección seleccionada
+            document.getElementById(sectionName).classList.remove('hidden');
+        }
+
+        // Funciones para transacciones
+        function openTransactionModal(transaction = null) {
+            const modal = document.getElementById('transaction-modal');
+            const title = document.getElementById('transaction-modal-title');
+            
+            if (transaction) {
+                title.textContent = 'Editar Transacción';
+                document.getElementById('transaction-id').value = transaction.id;
+                document.getElementById('transaction-type').value = transaction.type;
+                document.getElementById('transaction-amount').value = transaction.amount;
+                document.getElementById('transaction-description').value = transaction.description;
+                document.getElementById('transaction-date').value = transaction.date;
+                document.getElementById('transaction-tag').value = transaction.tagId;
+            } else {
+                title.textContent = 'Agregar Transacción';
+                document.getElementById('transaction-form').reset();
+                document.getElementById('transaction-id').value = '';
+                document.getElementById('transaction-date').value = new Date().toISOString().split('T')[0];
+            }
+            
+            // Cargar etiquetas en el select
+            loadTagOptions();
+            
+            modal.classList.remove('hidden');
+        }
+
+        function closeTransactionModal() {
+            document.getElementById('transaction-modal').classList.add('hidden');
+        }
+
+        function saveTransaction(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('transaction-id').value;
+            const type = document.getElementById('transaction-type').value;
+            const amount = parseFloat(document.getElementById('transaction-amount').value);
+            const description = document.getElementById('transaction-description').value;
+            const date = document.getElementById('transaction-date').value;
+            const tagId = parseInt(document.getElementById('transaction-tag').value);
+            
+            if (id) {
+                // Editar transacción existente
+                const index = transactions.findIndex(t => t.id === parseInt(id));
+                if (index !== -1) {
+                    transactions[index] = { 
+                        id: parseInt(id), 
+                        type, 
+                        amount, 
+                        description, 
+                        date, 
+                        tagId 
+                    };
+                }
+            } else {
+                // Agregar nueva transacción
+                const newId = transactions.length > 0 ? Math.max(...transactions.map(t => t.id)) + 1 : 1;
+                transactions.push({ 
+                    id: newId, 
+                    type, 
+                    amount, 
+                    description, 
+                    date, 
+                    tagId 
+                });
+            }
+            
+            // Guardar en localStorage
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+            
+            // Actualizar la interfaz
+            loadTransactions();
+            loadDashboard();
+            closeTransactionModal();
+        }
+
+        function loadTransactions() {
+            const transactionsList = document.getElementById('transactions-list');
+            transactionsList.innerHTML = '';
+            
+            if (transactions.length === 0) {
+                transactionsList.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">No hay transacciones registradas</td></tr>';
+                return;
+            }
+            
+            // Ordenar transacciones por fecha (más recientes primero)
+            const sortedTransactions = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            sortedTransactions.forEach(transaction => {
+                const tag = tags.find(t => t.id === transaction.tagId);
+                const row = document.createElement('tr');
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">${formatDate(transaction.date)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${transaction.description}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${tag ? tag.name : 'Sin etiqueta'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap ${transaction.type === 'income' ? 'text-green-600' : 'text-red-600'}">
+                        ${transaction.type === 'income' ? '+' : '-'}$${transaction.amount.toFixed(2)}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button class="edit-transaction text-blue-600 hover:text-blue-900 mr-2" data-id="${transaction.id}">Editar</button>
+                        <button class="delete-transaction text-red-600 hover:text-red-900" data-id="${transaction.id}">Eliminar</button>
+                    </td>
+                `;
+                
+                transactionsList.appendChild(row);
+            });
+            
+            // Agregar event listeners a los botones de editar y eliminar
+            document.querySelectorAll('.edit-transaction').forEach(button => {
+                button.addEventListener('click', function() {
+                    const id = parseInt(this.getAttribute('data-id'));
+                    const transaction = transactions.find(t => t.id === id);
+                    if (transaction) openTransactionModal(transaction);
+                });
+            });
+            
+            document.querySelectorAll('.delete-transaction').forEach(button => {
+                button.addEventListener('click', function() {
+                    const id = parseInt(this.getAttribute('data-id'));
+                    if (confirm('¿Estás seguro de que quieres eliminar esta transacción?')) {
+                        transactions = transactions.filter(t => t.id !== id);
+                        localStorage.setItem('transactions', JSON.stringify(transactions));
+                        loadTransactions();
+                        loadDashboard();
+                    }
+                });
+            });
+        }
+
+        // Funciones para cuentas
+        function openAccountModal(account = null) {
+            const modal = document.getElementById('account-modal');
+            const title = document.getElementById('account-modal-title');
+            
+            if (account) {
+                title.textContent = 'Editar Cuenta';
+                document.getElementById('account-id').value = account.id;
+                document.getElementById('account-name').value = account.name;
+                document.getElementById('account-type').value = account.type;
+                document.getElementById('account-balance').value = account.balance;
+            } else {
+                title.textContent = 'Agregar Cuenta';
+                document.getElementById('account-form').reset();
+                document.getElementById('account-id').value = '';
+            }
+            
+            modal.classList.remove('hidden');
+        }
+
+        function closeAccountModal() {
+            document.getElementById('account-modal').classList.add('hidden');
+        }
+
+        function saveAccount(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('account-id').value;
+            const name = document.getElementById('account-name').value;
+            const type = document.getElementById('account-type').value;
+            const balance = parseFloat(document.getElementById('account-balance').value);
+            
+            if (id) {
+                // Editar cuenta existente
+                const index = accounts.findIndex(a => a.id === parseInt(id));
+                if (index !== -1) {
+                    accounts[index] = { 
+                        id: parseInt(id), 
+                        name, 
+                        type, 
+                        balance 
+                    };
+                }
+            } else {
+                // Agregar nueva cuenta
+                const newId = accounts.length > 0 ? Math.max(...accounts.map(a => a.id)) + 1 : 1;
+                accounts.push({ 
+                    id: newId, 
+                    name, 
+                    type, 
+                    balance 
+                });
+            }
+            
+            // Guardar en localStorage
+            localStorage.setItem('accounts', JSON.stringify(accounts));
+            
+            // Actualizar la interfaz
+            loadAccounts();
+            loadDashboard();
+            closeAccountModal();
+        }
+
+        function loadAccounts() {
+            const accountsList = document.getElementById('accounts-list');
+            accountsList.innerHTML = '';
+            
+            if (accounts.length === 0) {
+                accountsList.innerHTML = '<p class="text-gray-500 col-span-3 text-center">No hay cuentas registradas</p>';
+                return;
+            }
+            
+            accounts.forEach(account => {
+                const accountCard = document.createElement('div');
+                accountCard.className = 'bg-white p-4 rounded shadow';
+                
+                accountCard.innerHTML = `
+                    <h3 class="text-lg font-semibold mb-2">${account.name}</h3>
+                    <p class="text-gray-600 mb-2">${getAccountTypeName(account.type)}</p>
+                    <p class="text-2xl font-bold ${account.balance >= 0 ? 'text-green-600' : 'text-red-600'}">$${account.balance.toFixed(2)}</p>
+                    <div class="mt-4 flex space-x-2">
+                        <button class="edit-account text-blue-600 hover:text-blue-900" data-id="${account.id}">Editar</button>
+                        <button class="delete-account text-red-600 hover:text-red-900" data-id="${account.id}">Eliminar</button>
+                    </div>
+                `;
+                
+                accountsList.appendChild(accountCard);
+            });
+            
+            // Agregar event listeners a los botones de editar y eliminar
+            document.querySelectorAll('.edit-account').forEach(button => {
+                button.addEventListener('click', function() {
+                    const id = parseInt(this.getAttribute('data-id'));
+                    const account = accounts.find(a => a.id === id);
+                    if (account) openAccountModal(account);
+                });
+            });
+            
+            document.querySelectorAll('.delete-account').forEach(button => {
+                button.addEventListener('click', function() {
+                    const id = parseInt(this.getAttribute('data-id'));
+                    if (confirm('¿Estás seguro de que quieres eliminar esta cuenta?')) {
+                        accounts = accounts.filter(a => a.id !== id);
+                        localStorage.setItem('accounts', JSON.stringify(accounts));
+                        loadAccounts();
+                        loadDashboard();
+                    }
+                });
+            });
+        }
+
+        function getAccountTypeName(type) {
+            const types = {
+                'bank': 'Cuenta Bancaria',
+                'cash': 'Efectivo',
+                'savings': 'Ahorros',
+                'credit': 'Tarjeta de Crédito'
+            };
+            return types[type] || type;
+        }
+
+        // Funciones para etiquetas
+        function openTagModal(tag = null) {
+            const modal = document.getElementById('tag-modal');
+            const title = document.getElementById('tag-modal-title');
+            
+            if (tag) {
+                title.textContent = 'Editar Etiqueta';
+                document.getElementById('tag-id').value = tag.id;
+                document.getElementById('tag-name').value = tag.name;
+                document.getElementById('tag-type').value = tag.type;
+            } else {
+                title.textContent = 'Agregar Etiqueta';
+                document.getElementById('tag-form').reset();
+                document.getElementById('tag-id').value = '';
+            }
+            
+            modal.classList.remove('hidden');
+        }
+
+        function closeTagModal() {
+            document.getElementById('tag-modal').classList.add('hidden');
+        }
+
+        function saveTag(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('tag-id').value;
+            const name = document.getElementById('tag-name').value;
+            const type = document.getElementById('tag-type').value;
+            
+            if (id) {
+                // Editar etiqueta existente
+                const index = tags.findIndex(t => t.id === parseInt(id));
+                if (index !== -1) {
+                    tags[index] = { 
+                        id: parseInt(id), 
+                        name, 
+                        type 
+                    };
+                }
+            } else {
+                // Agregar nueva etiqueta
+                const newId = tags.length > 0 ? Math.max(...tags.map(t => t.id)) + 1 : 1;
+                tags.push({ 
+                    id: newId, 
+                    name, 
+                    type 
+                });
+            }
+            
+            // Guardar en localStorage
+            localStorage.setItem('tags', JSON.stringify(tags));
+            
+            // Actualizar la interfaz
+            loadTags();
+            loadTransactions(); // Para actualizar las etiquetas en las transacciones
+            loadDashboard();
+            closeTagModal();
+        }
+
+        function loadTags() {
+            const tagsList = document.getElementById('tags-list');
+            tagsList.innerHTML = '';
+            
+            if (tags.length === 0) {
+                tagsList.innerHTML = '<tr><td colspan="3" class="px-6 py-4 text-center text-gray-500">No hay etiquetas registradas</td></tr>';
+                return;
+            }
+            
+            tags.forEach(tag => {
+                const row = document.createElement('tr');
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">${tag.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">${tag.type === 'income' ? 'Ingreso' : 'Gasto'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <button class="edit-tag text-blue-600 hover:text-blue-900 mr-2" data-id="${tag.id}">Editar</button>
+                        <button class="delete-tag text-red-600 hover:text-red-900" data-id="${tag.id}">Eliminar</button>
+                    </td>
+                `;
+                
+                tagsList.appendChild(row);
+            });
+            
+            // Agregar event listeners a los botones de editar y eliminar
+            document.querySelectorAll('.edit-tag').forEach(button => {
+                button.addEventListener('click', function() {
+                    const id = parseInt(this.getAttribute('data-id'));
+                    const tag = tags.find(t => t.id === id);
+                    if (tag) openTagModal(tag);
+                });
+            });
+            
+            document.querySelectorAll('.delete-tag').forEach(button => {
+                button.addEventListener('click', function() {
+                    const id = parseInt(this.getAttribute('data-id'));
+                    if (confirm('¿Estás seguro de que quieres eliminar esta etiqueta?')) {
+                        // Verificar si la etiqueta está siendo usada en alguna transacción
+                        const isUsed = transactions.some(t => t.tagId === id);
+                        if (isUsed) {
+                            alert('No se puede eliminar esta etiqueta porque está siendo usada en una o más transacciones.');
+                            return;
+                        }
+                        
+                        tags = tags.filter(t => t.id !== id);
+                        localStorage.setItem('tags', JSON.stringify(tags));
+                        loadTags();
+                        loadDashboard();
+                    }
+                });
+            });
+        }
+
+        function loadTagOptions() {
+            const tagSelect = document.getElementById('transaction-tag');
+            tagSelect.innerHTML = '';
+            
+            // Agrupar etiquetas por tipo
+            const incomeTags = tags.filter(tag => tag.type === 'income');
+            const expenseTags = tags.filter(tag => tag.type === 'expense');
+            
+            if (incomeTags.length > 0) {
+                const incomeGroup = document.createElement('optgroup');
+                incomeGroup.label = 'Ingresos';
+                incomeTags.forEach(tag => {
+                    const option = document.createElement('option');
+                    option.value = tag.id;
+                    option.textContent = tag.name;
+                    incomeGroup.appendChild(option);
+                });
+                tagSelect.appendChild(incomeGroup);
+            }
+            
+            if (expenseTags.length > 0) {
+                const expenseGroup = document.createElement('optgroup');
+                expenseGroup.label = 'Gastos';
+                expenseTags.forEach(tag => {
+                    const option = document.createElement('option');
+                    option.value = tag.id;
+                    option.textContent = tag.name;
+                    expenseGroup.appendChild(option);
+                });
+                tagSelect.appendChild(expenseGroup);
+            }
+        }
+
+        // Funciones para el dashboard
+        function loadDashboard() {
+            updateBalance();
+            updateCharts();
+        }
+
+        function updateBalance() {
+            const totalIncome = transactions
+                .filter(t => t.type === 'income')
+                .reduce((sum, t) => sum + t.amount, 0);
+                
+            const totalExpenses = transactions
+                .filter(t => t.type === 'expense')
+                .reduce((sum, t) => sum + t.amount, 0);
+                
+            const totalBalance = totalIncome - totalExpenses;
+            
+            document.getElementById('total-balance').textContent = `$${totalBalance.toFixed(2)}`;
+            document.getElementById('total-income').textContent = `$${totalIncome.toFixed(2)}`;
+            document.getElementById('total-expenses').textContent = `$${totalExpenses.toFixed(2)}`;
+        }
+
+        function updateCharts() {
+            // Gráfico de gastos
+            const expenseData = calculateCategoryData('expense');
+            renderChart('expenses-chart', expenseData, 'Gastos por Categoría');
+            
+            // Gráfico de ingresos
+            const incomeData = calculateCategoryData('income');
+            renderChart('income-chart', incomeData, 'Ingresos por Categoría');
+        }
+
+        function calculateCategoryData(type) {
+            const categoryTotals = {};
+            
+            transactions
+                .filter(t => t.type === type)
+                .forEach(transaction => {
+                    const tag = tags.find(t => t.id === transaction.tagId);
+                    const categoryName = tag ? tag.name : 'Sin categoría';
+                    
+                    if (!categoryTotals[categoryName]) {
+                        categoryTotals[categoryName] = 0;
+                    }
+                    
+                    categoryTotals[categoryName] += transaction.amount;
+                });
+            
+            return {
+                labels: Object.keys(categoryTotals),
+                data: Object.values(categoryTotals)
+            };
+        }
+
+        function renderChart(canvasId, chartData, title) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            
+            // Destruir el gráfico anterior si existe
+            if (canvasId === 'expenses-chart' && expensesChart) {
+                expensesChart.destroy();
+            } else if (canvasId === 'income-chart' && incomeChart) {
+                incomeChart.destroy();
+            }
+            
+            // Crear el nuevo gráfico
+            const chart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        data: chartData.data,
+                        backgroundColor: [
+                            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+                            '#9966FF', '#FF9F40', '#8AC926', '#1982C4',
+                            '#6A4C93', '#F15BB5', '#00BBF9', '#FB5607'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                        },
+                        title: {
+                            display: true,
+                            text: title
+                        }
+                    }
+                }
+            });
+            
+            // Guardar referencia al gráfico
+            if (canvasId === 'expenses-chart') {
+                expensesChart = chart;
+            } else if (canvasId === 'income-chart') {
+                incomeChart = chart;
+            }
+        }
+
+        // Funciones para reportes
+        function generateReport() {
+            const period = document.getElementById('report-period').value;
+            const startDate = document.getElementById('report-start-date').value;
+            const endDate = document.getElementById('report-end-date').value;
+            
+            // Validar fechas
+            if (!startDate || !endDate) {
+                alert('Por favor, selecciona un rango de fechas.');
+                return;
+            }
+            
+            // Filtrar transacciones por fecha
+            const filteredTransactions = transactions.filter(t => {
+                const transactionDate = new Date(t.date);
+                const start = new Date(startDate);
+                const end = new Date(endDate);
+                return transactionDate >= start && transactionDate <= end;
+            });
+            
+            // Calcular resumen
+            const totalIncome = filteredTransactions
+                .filter(t => t.type === 'income')
+                .reduce((sum, t) => sum + t.amount, 0);
+                
+            const totalExpenses = filteredTransactions
+                .filter(t => t.type === 'expense')
+                .reduce((sum, t) => sum + t.amount, 0);
+                
+            const netBalance = totalIncome - totalExpenses;
+            
+            // Generar contenido del reporte
+            const reportContent = document.getElementById('report-content');
+            reportContent.innerHTML = `
+                <h3 class="text-xl font-bold mb-4">Reporte ${getPeriodName(period)}</h3>
+                <p class="mb-2"><strong>Período:</strong> ${formatDate(startDate)} - ${formatDate(endDate)}</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-green-50 p-4 rounded">
+                        <h4 class="font-semibold">Total Ingresos</h4>
+                        <p class="text-2xl font-bold text-green-600">$${totalIncome.toFixed(2)}</p>
+                    </div>
+                    <div class="bg-red-50 p-4 rounded">
+                        <h4 class="font-semibold">Total Gastos</h4>
+                        <p class="text-2xl font-bold text-red-600">$${totalExpenses.toFixed(2)}</p>
+                    </div>
+                    <div class="bg-blue-50 p-4 rounded">
+                        <h4 class="font-semibold">Balance Neto</h4>
+                        <p class="text-2xl font-bold ${netBalance >= 0 ? 'text-green-600' : 'text-red-600'}">$${netBalance.toFixed(2)}</p>
+                    </div>
+                </div>
+                <h4 class="font-semibold mb-2">Transacciones</h4>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Descripción</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Categoría</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Monto</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${filteredTransactions.map(t => {
+                                const tag = tags.find(tag => tag.id === t.tagId);
+                                return `
+                                    <tr>
+                                        <td class="px-6 py-4 whitespace-nowrap">${formatDate(t.date)}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">${t.description}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap">${tag ? tag.name : 'Sin categoría'}</td>
+                                        <td class="px-6 py-4 whitespace-nowrap ${t.type === 'income' ? 'text-green-600' : 'text-red-600'}">
+                                            ${t.type === 'income' ? '+' : '-'}$${t.amount.toFixed(2)}
+                                        </td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function getPeriodName(period) {
+            const periods = {
+                'daily': 'Diario',
+                'weekly': 'Semanal',
+                'biweekly': 'Quincenal',
+                'monthly': 'Mensual'
+            };
+            return periods[period] || period;
+        }
+
+        // Función para exportar a PDF
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            // Título
+            doc.setFontSize(20);
+            doc.text('Reporte Financiero', 105, 15, { align: 'center' });
+            
+            // Fecha de generación
+            doc.setFontSize(12);
+            doc.text(`Generado el: ${new Date().toLocaleDateString()}`, 105, 25, { align: 'center' });
+            
+            // Resumen financiero
+            const totalIncome = transactions
+                .filter(t => t.type === 'income')
+                .reduce((sum, t) => sum + t.amount, 0);
+                
+            const totalExpenses = transactions
+                .filter(t => t.type === 'expense')
+                .reduce((sum, t) => sum + t.amount, 0);
+                
+            const totalBalance = totalIncome - totalExpenses;
+            
+            doc.setFontSize(16);
+            doc.text('Resumen Financiero', 20, 40);
+            
+            doc.setFontSize(12);
+            doc.text(`Ingresos Totales: $${totalIncome.toFixed(2)}`, 20, 50);
+            doc.text(`Gastos Totales: $${totalExpenses.toFixed(2)}`, 20, 60);
+            doc.text(`Balance Total: $${totalBalance.toFixed(2)}`, 20, 70);
+            
+            // Transacciones recientes (primeras 10)
+            doc.setFontSize(16);
+            doc.text('Transacciones Recientes', 20, 90);
+            
+            let yPosition = 100;
+            const recentTransactions = [...transactions]
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .slice(0, 10);
+                
+            recentTransactions.forEach((transaction, index) => {
+                if (yPosition > 270) {
+                    doc.addPage();
+                    yPosition = 20;
+                }
+                
+                const tag = tags.find(t => t.id === transaction.tagId);
+                const line = `${formatDate(transaction.date)} - ${transaction.description} - $${transaction.amount.toFixed(2)} (${tag ? tag.name : 'Sin categoría'})`;
+                
+                doc.setFontSize(10);
+                doc.text(line, 20, yPosition);
+                yPosition += 7;
+            });
+            
+            // Guardar el PDF
+            doc.save('reporte_financiero.pdf');
+        }
+
+        // Funciones de utilidad
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('es-ES');
+        }
+    </script>
+</body>
+</html>
